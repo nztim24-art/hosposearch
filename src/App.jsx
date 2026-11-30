@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { resolveRootScreen } from "./state/rootScreen.js";
 import { paymentStatusFromSearch, isSubscriptionSuccess, subscriptionPlan, isPaymentCancelled } from "./state/paymentReturn.js";
+import { trackAdsPurchase } from "./state/adsConversion.js";
 import { isLiveJob, jobLifecycle, JOB_LIFECYCLE } from "./state/jobLifecycle.js";
 import { trackedLink } from "./seo/shared.js";
 
@@ -8873,6 +8874,9 @@ export default function App() {
     // Check for Stripe payment return
     const params = new URLSearchParams(window.location.search);
     const _payStatus = paymentStatusFromSearch(window.location.search);
+    // Report a confirmed Stripe purchase to Google Ads (fire-and-forget, never blocks the page)
+    const _sid = params.get('session_id');
+    if (_sid && (_payStatus === 'success' || isSubscriptionSuccess(_payStatus))) trackAdsPurchase(_sid);
     if (_payStatus === 'success') {
       setPaymentStatus('success');
       window.history.replaceState({}, '', window.location.pathname);

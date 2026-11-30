@@ -81,7 +81,34 @@ async function shiftCoverProblem(jobId) {
   return null;
 }
 
+// GET /api/create-checkout?session_id=cs_... — read-only status check used by the
+// payment return page to report a confirmed purchase to Google Ads. Returns only
+// whether it's paid, the amount and currency. Kept in this file (not a new
+// function) so the project stays within Vercel's serverless function limit.
+async function sessionStatus(req, res) {
+  const id = String(req.query?.session_id || '');
+  if (!/^cs_(live|test)_[A-Za-z0-9]+$/.test(id)) return res.status(400).json({ error: 'Invalid session' });
+  const stripeKey = process.env.STRIPE_SECRET_KEY;
+  if (!stripeKey) return res.status(500).json({ error: 'Payment service not configured' });
+  try {
+    const r = await fetch(`https://api.stripe.com/v1/checkout/sessions/${id}`, {
+      headers: { Authorization: `Bearer ${stripeKey}` },
+    });
+    const s = await r.json();
+    if (!r.ok) return res.status(404).json({ error: 'Session not found' });
+    return res.status(200).json({
+      id: s.id,
+      paid: s.payment_status === 'paid',
+      amount: (s.amount_total || 0) / 100,
+      currency: (s.currency || 'aud').toUpperCase(),
+    });
+  } catch (e) {
+    return res.status(502).json({ error: 'Lookup failed' });
+  }
+}
+
 export default async function handler(req, res) {
+  if (req.method === 'GET') return sessionStatus(req, res);
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   const { tier, jobTitle, venueEmail, jobId, discountCode } = req.body || {};
@@ -131,7 +158,7 @@ export default async function handler(req, res) {
   try {
     const params = new URLSearchParams();
     params.append('mode', 'payment');
-    params.append('success_url', `${origin}/app?payment=success&tier=${tierKey}&jobId=${jobId || ''}`);
+    params.append('success_url', `${origin}/app?payment=success&tier=${tierKey}&jobId=${jobId || ''}&session_id={CHECKOUT_SESSION_ID}`);
     params.append('cancel_url', `${origin}/app?payment=cancelled`);
     if (venueEmail) params.append('customer_email', venueEmail);
     if (jobId) params.append('client_reference_id', jobId);

@@ -27,7 +27,7 @@ export default async function handler(req, res) {
     params.append('mode', 'subscription');
     params.append('line_items[0][price]', resolvedPriceId);
     params.append('line_items[0][quantity]', '1');
-    params.append('success_url', `${origin}/app?subscription=success&plan=${plan || 'subscription'}`);
+    params.append('success_url', `${origin}/app?subscription=success&plan=${plan || 'subscription'}&session_id={CHECKOUT_SESSION_ID}`);
     params.append('cancel_url', `${origin}/app?subscription=cancelled`);
     params.append('allow_promotion_codes', 'true');
     if (userEmail) params.append('customer_email', userEmail);
