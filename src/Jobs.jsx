@@ -293,6 +293,11 @@ const styles = `
   .jb-cchips .jb-more{height:36px;padding:0 34px 0 14px;border-radius:8px;border:1px solid rgba(247,243,238,0.24);background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23F7F3EE' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;color:#F7F3EE;font:inherit;font-size:14px;cursor:pointer;-webkit-appearance:none;appearance:none;}
   .jb-cchips .jb-more option{color:#1F1B16;background:#fff;}
   .jb-cchips .jb-more.on{background-color:#F7F3EE;color:${C.textDark};border-color:#F7F3EE;font-weight:600;background-image:none;padding-right:14px;}
+  .jb-browse{margin-top:28px;display:inline-flex;align-items:center;gap:10px;height:46px;padding:0 22px;border-radius:999px;border:0;background:#F7F3EE;color:#1F1B16;font:inherit;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 8px 24px rgba(31,27,22,0.25);}
+  .jb-browse:hover{background:#fff;}
+  .jb-browse .arr{font-size:18px;animation:jbBob 1.6s ease-in-out infinite;}
+  @keyframes jbBob{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
+  @media (prefers-reduced-motion: reduce){.jb-browse .arr{animation:none}}
   .jb-mapcta{margin-top:20px;display:flex;align-items:center;gap:14px;max-width:460px;padding:14px 18px;border-radius:14px;background:rgba(247,243,238,0.12);border:1px solid rgba(247,243,238,0.3);color:#F7F3EE;text-decoration:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:background .15s;}
   .jb-mapcta:hover{background:rgba(247,243,238,0.2);}
   .jb-mapcta .ic{width:44px;height:44px;flex:none;border-radius:50%;background:#F7F3EE;color:#1F1B16;display:flex;align-items:center;justify-content:center;}
@@ -902,6 +907,10 @@ function JobsList({ jobs: allJobs, loading, landing, signedIn, home }) {
                 </>
               )}
             </div>
+            <button type="button" className="jb-browse" onClick={toList}>
+              <span>{loading ? 'Browse all roles' : `Browse all ${jobs.length} roles below`}</span>
+              <span className="arr" aria-hidden="true">↓</span>
+            </button>
             {showcase.length >= 2 && (
               <div className="jb-float">
                 {showcase.map(j => (
