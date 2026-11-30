@@ -3,6 +3,9 @@ import { Link, useParams, useNavigate, useLocation } from 'react-router-dom'
 import { supabase, fetchJobs, feedRank, recordJobShare, incrementViews, getStayLoggedIn, setStayLoggedIn, sessionShouldEnd, getMyProfile, fetchBookmarks, toggleBookmark, fetchFollowing, setFollow, stashAfterLogin } from './supabase.js'
 import { parseLandingSlug, jobMatchesLanding, landingCopy, landingIndex, relatedLandings, isLive, jobTitleTag, jobDescriptionTag, trackedLink, mapLinks } from './seo/shared.js'
 
+// Countries shown as buttons in the hero; the rest go in a 'More countries' dropdown.
+const MAIN_COUNTRIES = ['All', 'Australia', 'New Zealand', 'United Kingdom'];
+
 // ─── Palette (matches App.jsx / Landing.jsx) ──────────────────────────────────
 const C = {
   bg:"#FAF8F4", bgSoft:"#F4F0EB", border:"#E8E2D8", borderMid:"#D6CEBC",
@@ -287,6 +290,16 @@ const styles = `
   .jb-cchips button{height:36px;padding:0 14px;border-radius:8px;border:1px solid rgba(247,243,238,0.24);background:transparent;color:#F7F3EE;font:inherit;font-size:14px;cursor:pointer;}
   .jb-cchips button.on{background:#F7F3EE;color:${C.textDark};border-color:#F7F3EE;font-weight:600;}
   .jb-cchips a{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 6px;color:#D9D0C3;font-size:14px;text-decoration:none;}
+  .jb-cchips .jb-more{height:36px;padding:0 34px 0 14px;border-radius:8px;border:1px solid rgba(247,243,238,0.24);background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23F7F3EE' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;color:#F7F3EE;font:inherit;font-size:14px;cursor:pointer;-webkit-appearance:none;appearance:none;}
+  .jb-cchips .jb-more option{color:#1F1B16;background:#fff;}
+  .jb-cchips .jb-more.on{background-color:#F7F3EE;color:${C.textDark};border-color:#F7F3EE;font-weight:600;background-image:none;padding-right:14px;}
+  .jb-mapcta{margin-top:20px;display:flex;align-items:center;gap:14px;max-width:460px;padding:14px 18px;border-radius:14px;background:rgba(247,243,238,0.12);border:1px solid rgba(247,243,238,0.3);color:#F7F3EE;text-decoration:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:background .15s;}
+  .jb-mapcta:hover{background:rgba(247,243,238,0.2);}
+  .jb-mapcta .ic{width:44px;height:44px;flex:none;border-radius:50%;background:#F7F3EE;color:#1F1B16;display:flex;align-items:center;justify-content:center;}
+  .jb-mapcta .tx{display:flex;flex-direction:column;gap:2px;min-width:0;}
+  .jb-mapcta .tx strong{font-size:17px;font-weight:600;}
+  .jb-mapcta .tx span{font-size:13px;color:#D9D0C3;}
+  .jb-mapcta .go{margin-left:auto;font-size:20px;}
   .jb-float{margin-top:56px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;}
   .jb-float a{display:flex;gap:14px;padding:12px;background:#FDFBF8;border-radius:16px;box-shadow:0 12px 32px rgba(31,27,22,0.14);color:${C.textDark};text-decoration:none;min-width:0;}
   .jb-float img{width:88px;height:88px;border-radius:10px;object-fit:cover;flex:none;}
@@ -871,10 +884,22 @@ function JobsList({ jobs: allJobs, loading, landing, signedIn, home }) {
                 <Link to={LINKS.post}>Post my job from $9.95 →</Link>
               </div>
               {countries.length > 2 && (
-                <div className="jb-cchips" role="group" aria-label="Country">
-                  <Link to="/map"><Ico d={IC.map} size={16} />Map</Link>
-                  {countries.map(c => <button key={c} type="button" className={country===c ? 'on' : ''} aria-pressed={country===c} onClick={()=>{ setCountry(c); toList() }}>{c === 'All' ? 'All regions' : c}</button>)}
-                </div>
+                <>
+                  <Link to="/map" className="jb-mapcta">
+                    <span className="ic"><Ico d={IC.map} size={22} /></span>
+                    <span className="tx"><strong>Find a job near you</strong><span>Explore every role on our interactive map</span></span>
+                    <span className="go" aria-hidden="true">→</span>
+                  </Link>
+                  <div className="jb-cchips" role="group" aria-label="Country">
+                    {countries.filter(c => MAIN_COUNTRIES.includes(c)).map(c => <button key={c} type="button" className={country===c ? 'on' : ''} aria-pressed={country===c} onClick={()=>{ setCountry(c); toList() }}>{c === 'All' ? 'All regions' : c}</button>)}
+                    {countries.some(c => !MAIN_COUNTRIES.includes(c)) && (
+                      <select className={`jb-more ${!MAIN_COUNTRIES.includes(country) ? 'on' : ''}`} aria-label="More countries" value={MAIN_COUNTRIES.includes(country) ? '' : country} onChange={e => { if (e.target.value) { setCountry(e.target.value); toList() } }}>
+                        <option value="">More countries ({countries.filter(c => !MAIN_COUNTRIES.includes(c)).length})</option>
+                        {countries.filter(c => !MAIN_COUNTRIES.includes(c)).map(c => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    )}
+                  </div>
+                </>
               )}
             </div>
             {showcase.length >= 2 && (
