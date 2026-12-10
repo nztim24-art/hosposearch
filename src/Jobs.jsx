@@ -417,6 +417,8 @@ const styles = `
   .m-txt .c{margin-top:6px;font-size:14px;line-height:20px;color:#3A332B;}
   .m-txt .c .cl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
   .m-txt .c a{color:${C.textSoft};text-decoration:none;font-size:14px;}
+  .m-txt .m-view{display:inline-block;margin-top:6px;font-size:14px;font-weight:600;color:${C.terracotta};text-decoration:none;}
+  .jb-view{margin-top:10px;font-size:13px;font-weight:600;color:${C.terracotta};}
   .m-sales{margin:4px 14px 24px;padding:18px;border-radius:18px;background:#1F1B16;color:#F7F3EE;}
   .m-sales h3{margin:14px 0 0;font-family:'Fraunces',serif;font-size:24px;font-weight:500;line-height:1.1;}
   .m-sales .rail{margin:16px -18px 0;padding:0 18px;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;}
@@ -787,6 +789,7 @@ function JobCard({ job }) {
           <b className={isComp(job) ? 'comp' : ''}>{payOf(job)}</b>
         </div>
         <div className="jb-meta2">{[job.type, ago(job.ts) === 'today' ? 'Posted today' : `Posted ${ago(job.ts)} ago`].filter(Boolean).join(' · ')}</div>
+        <div className="jb-view">View role →</div>
       </div>
     </Link>
   )
@@ -1056,7 +1059,9 @@ function MobilePost({ job, signedIn, saved, following, onSave, onFollow, onShare
       <div className="m-txt">
         <Link to={`/jobs/${job.id}`} className="t">{job.title}</Link>
         <div className="p"><b>{payOf(job)}</b><span>{[job.type, ago(job.ts) === 'today' ? 'today' : `${ago(job.ts)} ago`].filter(Boolean).map(x => ` · ${x}`).join('')}</span></div>
-        {short && <div className="c"><span className="cl"><b style={{ fontWeight:600, color:C.textDark }}>{job.venue}</b> {short}</span><Link to={`/jobs/${job.id}`}>more</Link></div>}
+        {short && <div className="c"><span className="cl"><b style={{ fontWeight:600, color:C.textDark }}>{job.venue}</b> {short}</span></div>}
+        {/* Always shown, whatever the listing contains. */}
+        <Link to={`/jobs/${job.id}`} className="m-view">View role →</Link>
       </div>
     </article>
   )
