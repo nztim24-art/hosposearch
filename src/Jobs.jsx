@@ -40,8 +40,11 @@ async function shareJob(job, onCopied) {
 // Strips scripts/event handlers/unsafe tags from user rich text before rendering
 function sanitizeHtml(html) {
   if (!html || typeof html !== "string") return ""
+  // Text pasted from Word/PDF carries bullets as Symbol/Wingdings private-use
+  // characters (e.g. U+F0B7) that browsers render as blank. Show real bullets.
+  html = html.replace(/[]/g, "•")
   try {
-    const allowed = ["B","STRONG","I","EM","U","UL","OL","LI","BR","P","DIV","SPAN"]
+    const allowed =["B","STRONG","I","EM","U","UL","OL","LI","BR","P","DIV","SPAN"]
     const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html")
     const walk = (node) => {
       for (const child of Array.from(node.childNodes)) {
