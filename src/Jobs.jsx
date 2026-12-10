@@ -761,6 +761,10 @@ function SignInCard() {
   )
 }
 
+// Card caption: the employer's summary, or the start of the description if
+// the summary is blank (the line clamp in CSS trims it to two lines).
+const cardSummary = (job) => stripTags(job.short) || stripTags(job.full).slice(0, 240)
+
 function JobCard({ job }) {
   const photos = realPhotos(job)
   return (
@@ -777,7 +781,7 @@ function JobCard({ job }) {
       <div className="jb-card-body">
         <div className="jb-venue">{job.venue}</div>
         <div className="jb-title jb-serif">{job.title}</div>
-        {stripTags(job.short) && <div className="jb-short">{stripTags(job.short)}</div>}
+        {cardSummary(job) && <div className="jb-short">{cardSummary(job)}</div>}
         <div className="jb-line">
           <span>{placeOf(job)}</span><i aria-hidden="true" />
           <b className={isComp(job) ? 'comp' : ''}>{payOf(job)}</b>
@@ -1022,7 +1026,9 @@ function useIsMobile() {
 
 function MobilePost({ job, signedIn, saved, following, onSave, onFollow, onShare }) {
   const photos = realPhotos(job)
-  const short = stripTags(job.short)
+  // Fall back to the description when the employer left the summary blank, so
+  // every post keeps its caption and the "more" link through to the role.
+  const short = cardSummary(job)
   return (
     <article className="m-post">
       <div className="m-ph">
