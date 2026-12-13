@@ -21,6 +21,7 @@ import {
   SITE, isJobId, parseLandingSlug, jobMatchesLanding, landingCopy, landingIndex,
   relatedLandings, jobPostingLd, jobGroups, stripTags, cleanCity, parseSalary, groupBySlug,
   jobTitleTag, jobDescriptionTag, clip, hasExternalApply, hasCareersLink, trackedLink, mapLinks,
+  landingIndexable, similarJobs,
 } from '../src/seo/shared.js'
 
 // ─── Template (the built SPA shell) ──────────────────────────────────────────
@@ -130,7 +131,7 @@ function browseSections(jobs) {
   if (idx.awards.length) html += `<h2>Award-winning venues</h2>${links(idx.awards)}`
   if (idx.roles.length) html += `<h2>Browse by role</h2>${links(idx.roles)}`
   if (idx.places.length) html += `<h2>Browse by location</h2>${links(idx.places)}`
-  if (idx.combos.length) html += `<h2>Popular searches</h2>${links(idx.combos.slice(0, 40))}`
+  if (idx.combos.length) html += `<h2>Popular searches</h2>${links(idx.combos.slice(0, 30))}`
   return html
 }
 
@@ -175,7 +176,8 @@ ${browseSections(jobs)}
   ]
   return {
     status: 200, title, description, canonical,
-    robots: matching.length ? 'index,follow' : 'noindex,follow',
+    // Thin town/suburb pages stay up for visitors but are kept out of Google
+    robots: (landing ? landingIndexable(landing, matching.length, jobs) : matching.length) ? 'index,follow' : 'noindex,follow',
     ld, body, image: matching.find(j => j.photos[0])?.photos[0],
   }
 }
@@ -198,8 +200,7 @@ function jobPage(job, jobs) {
   const ext = hasExternalApply(job)
   const careers = !ext && hasCareersLink(job)
   const related = relatedLandings(job)
-  const g0 = jobGroups(job)[0]
-  const similar = g0 ? jobs.filter(j => j.id !== job.id && jobMatchesLanding(j, { group: g0, place: null })).slice(0, 5) : []
+  const similar = similarJobs(job, jobs, 5)
   const tags = [job.type, job.sector, job.roleType, ...(job.tags || [])].filter(t => t && !/not stated/i.test(t))
   const body = shell(`
 <div class="ssr-crumbs"><a href="/">HospoSearch</a> › <a href="/jobs">Jobs</a>${related[0] ? ` › <a href="${esc(related[0].path)}">${esc(related[0].label.replace(/^More /, '').replace(/^./, c => c.toUpperCase()))}</a>` : ''}</div>

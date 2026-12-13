@@ -567,7 +567,7 @@ function BrowseLinks({ jobs, only }) {
     ["Award-winning venues", idx.awards],
     ["Browse by role", idx.roles],
     ["Browse by location", idx.places],
-    ["Popular searches", idx.combos.slice(0, 40)],
+    ["Popular searches", idx.combos.slice(0, 30)],
   ]
   return (
     <div className="jb-browse">
