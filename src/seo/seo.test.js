@@ -48,7 +48,7 @@ test('award landing pages list the right jobs and are linked and in the index', 
 
 test('landing copy is specific to the page', () => {
   const c = landingCopy({ group: 'chef', place: 'adelaide' }, JOBS, 1)
-  assert.equal(c.title, 'Chef Jobs in Adelaide | HospoSearch')
+  assert.equal(c.title, 'Chef Jobs in Adelaide — 1 Live Role | HospoSearch')
   assert.match(c.intro, /Hiring now: Arkhé\./)
   assert.match(c.intro, /Pay is listed up front/)
   assert.match(c.description, /^1 chef job in Adelaide at Arkhé\./)
@@ -118,4 +118,60 @@ test('map: embed only with an exact pin, directions from the address alone', asy
   assert.equal(jobPostingLd(cityOnly).jobLocation.geo, undefined)
   assert.equal(jobGeo(fromRow({ ...base, lat: 0, lng: 0 })), null)
   assert.equal(jobGeo(cityOnly).precise, false)
+})
+
+
+test('metro pages include their suburbs; other towns stay separate', async () => {
+  const { metroOf, jobPlaces } = await import('./shared.js')
+  const mosman = row({ id: 's1', title: 'Waiter', venue: 'Ormeggio', city: 'Mosman', state: 'New South Wales', lat: -33.829, lng: 151.244 })
+  const cbd = row({ id: 's2', title: 'Chef', venue: 'Opera Bar', city: 'Sydney' })
+  const newcastle = row({ id: 's3', title: 'Chef', venue: 'Rustica', city: 'Newcastle', lat: -32.928, lng: 151.781 })
+  const ukNewcastle = row({ id: 's4', title: 'Chef', venue: 'House of Tides', city: 'Newcastle upon Tyne', country: 'United Kingdom', lat: 54.97, lng: -1.61 })
+  const burleigh = row({ id: 's5', title: 'Chef de Partie', venue: 'Rick Shores', city: 'Burleigh Heads', lat: -28.09, lng: 153.45 })
+  assert.equal(metroOf(mosman).slug, 'sydney')
+  assert.equal(metroOf(cbd).slug, 'sydney')
+  assert.equal(metroOf(newcastle), null)
+  assert.equal(metroOf(ukNewcastle), null)
+  assert.equal(metroOf(burleigh).slug, 'gold-coast')
+  assert.deepEqual(jobPlaces(mosman).map(p => p.kind), ['metro', 'country', 'city'])
+  const sydney = { group: 'hospitality', place: 'sydney' }
+  assert.deepEqual([mosman, cbd, newcastle].filter(j => jobMatchesLanding(j, sydney)).map(j => j.id), ['s1', 's2'])
+  // a suburb job links to the city page, never to its own one-job suburb page
+  assert.ok(relatedLandings(mosman).every(l => !/mosman/.test(l.path)))
+  assert.ok(relatedLandings(mosman).some(l => l.path === '/jobs/front-of-house-jobs-sydney'))
+  // a country that is also a city is counted once
+  assert.deepEqual(jobPlaces(row({ title: 'Chef', venue: 'Odette', city: 'Singapore', country: 'Singapore' })).map(p => p.slug), ['singapore'])
+})
+
+test('thin town pages are noindex and left out of links and the sitemap', async () => {
+  const { landingIndexable } = await import('./shared.js')
+  const town = (id) => row({ id, title: 'Chef', venue: 'V' + id, city: 'Hahndorf', state: 'South Australia', lat: -35.03, lng: 138.81 })
+  const one = [town('h1')]
+  assert.equal(landingIndexable({ group: 'hospitality', place: 'hahndorf' }, 1, one), false)
+  const three = [town('h1'), town('h2'), town('h3')]
+  assert.equal(landingIndexable({ group: 'hospitality', place: 'hahndorf' }, 3, three), true)
+  assert.equal(landingIndexable({ group: 'chef', place: 'gold-coast' }, 1, []), true) // city pages index from one job
+  assert.equal(landingIndexable({ group: 'hospitality', place: 'france' }, 1, [row({ title: 'Chef', venue: 'X', city: 'Paris', country: 'France' })]), false)
+  const idx = landingIndex([...one, ...JOBS])
+  assert.ok(!idx.places.some(p => p.path === '/jobs/hospitality-jobs-hahndorf'))
+  assert.ok(idx.places.some(p => p.path === '/jobs/hospitality-jobs-australia'))
+})
+
+test('job meta descriptions end on a whole sentence', () => {
+  const j = row({ title: 'Chef', venue: 'Eastbourne Alley', city: 'Melbourne', state: 'Victoria', salary: 'AUD $77,000 - $80,000',
+    short: 'Eastbourne Alley Food Company is seeking an experienced, qualified Chef to join its kitchen team in East Melbourne. Full-time.' })
+  const d = jobDescriptionTag(j)
+  assert.ok(d.length <= 155 && !d.endsWith('…') && /[.!?]$/.test(d), d)
+  const short = jobDescriptionTag(row({ title: 'Waiter', venue: 'Lana', city: 'Sydney', short: 'Join the floor team. Casual hours. Great tips.' }))
+  assert.match(short, /Join the floor team\. Casual hours\. Great tips\.$/)
+})
+
+test('similar roles are local first', async () => {
+  const { similarJobs } = await import('./shared.js')
+  const me = row({ id: 'x0', title: 'Chef', venue: 'A', city: 'Melbourne' })
+  const far = row({ id: 'x1', title: 'Sous Chef', venue: 'B', city: 'Dublin', country: 'Ireland' })
+  const sameCountry = row({ id: 'x2', title: 'Chef', venue: 'C', city: 'Adelaide' })
+  const sameCity = row({ id: 'x3', title: 'Head Chef', venue: 'D', city: 'Fitzroy', lat: -37.80, lng: 144.98 })
+  const waiter = row({ id: 'x4', title: 'Waiter', venue: 'E', city: 'Melbourne' })
+  assert.deepEqual(similarJobs(me, [far, sameCountry, sameCity, waiter, me]).map(j => j.id), ['x3', 'x2', 'x1'])
 })

@@ -74,16 +74,132 @@ export function jobTitleTag(job) {
 export function jobDescriptionTag(job) {
   const salaryText = job.salaryShown !== false && job.salary && !/competitive/i.test(job.salary) ? job.salary : ''
   const where = [cleanCity(job.city), job.state, job.country].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ') || job.loc
-  return clip(`${job.title} at ${job.venue}, ${where}.${salaryText ? ' ' + salaryText + '.' : ''} ${stripTags(job.short || job.full)}`, 155)
+  const head = `${job.title} at ${job.venue}, ${where}.${salaryText ? ' ' + salaryText.replace(/[.\s]+$/, '') + '.' : ''}`
+  return fitSentences(head, stripTags(job.short || job.full), 155)
 }
 
-// Places a job can be found under: its city and its country
+// Meta description that ends on a full sentence: the job facts, then as many
+// whole sentences of the summary as fit. If none fits, a short call to action;
+// only text with no sentence breaks at all is cut (at a word, with "…").
+export function fitSentences(head, body, max = 155) {
+  const whole = `${head} ${body}`.replace(/\s+/g, ' ').trim()
+  if (whole.length <= max) return whole
+  const sentences = String(body || '').replace(/\s+/g, ' ').trim().match(/[^.!?]+[.!?]+(?=\s|$)/g) || []
+  let out = head
+  for (const s of sentences) {
+    const next = `${out} ${s.trim()}`
+    if (next.length > max) break
+    out = next
+  }
+  if (out !== head) return out
+  if (!sentences.length) return clip(whole, max)
+  const cta = `${head} Apply directly to the venue on HospoSearch.`
+  return cta.length <= max ? cta : (head.length <= max ? head : clip(head, max))
+}
+
+// "Similar roles" on a job page: same kind of role in the same city first,
+// then the same country, then anywhere.
+export function similarJobs(job, jobs, n = 5) {
+  const g0 = jobGroups(job)[0]
+  if (!g0) return []
+  const local = new Set(jobPlaces(job).filter(p => p.kind !== 'country').map(p => p.slug))
+  const country = slugify(job.country)
+  const score = (j) => {
+    const ps = jobPlaces(j)
+    if (ps.some(p => p.kind !== 'country' && local.has(p.slug))) return 2
+    return country && slugify(j.country) === country ? 1 : 0
+  }
+  return jobs
+    .filter(j => j.id !== job.id && jobGroups(j).includes(g0))
+    .map((j, i) => ({ j, s: score(j), i }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .slice(0, n)
+    .map(x => x.j)
+}
+
+// ─── Metro areas ──────────────────────────────────────────────────────────────
+// Someone searching "hospitality jobs sydney" wants the Mosman, Surry Hills and
+// Barangaroo roles too, so suburb listings also count towards their city's page.
+// A job belongs to a metro when its city name is the metro, or its map pin is
+// within `km` of the city centre (every live listing has lat/lng from the database).
+export const METROS = [
+  { slug: 'sydney',         label: 'Sydney',         country: 'Australia',      lat: -33.8688, lng: 151.2093, km: 30 },
+  { slug: 'melbourne',      label: 'Melbourne',      country: 'Australia',      lat: -37.8136, lng: 144.9631, km: 25 },
+  { slug: 'brisbane',       label: 'Brisbane',       country: 'Australia',      lat: -27.4698, lng: 153.0251, km: 25 },
+  { slug: 'gold-coast',     label: 'Gold Coast',     country: 'Australia',      lat: -28.0167, lng: 153.4000, km: 30 },
+  { slug: 'sunshine-coast', label: 'Sunshine Coast', country: 'Australia',      lat: -26.6500, lng: 153.0667, km: 40 },
+  { slug: 'perth',          label: 'Perth',          country: 'Australia',      lat: -31.9505, lng: 115.8605, km: 25 },
+  { slug: 'adelaide',       label: 'Adelaide',       country: 'Australia',      lat: -34.9285, lng: 138.6007, km: 20 },
+  { slug: 'hobart',         label: 'Hobart',         country: 'Australia',      lat: -42.8821, lng: 147.3272, km: 20 },
+  { slug: 'canberra',       label: 'Canberra',       country: 'Australia',      lat: -35.2809, lng: 149.1300, km: 20 },
+  { slug: 'darwin',         label: 'Darwin',         country: 'Australia',      lat: -12.4634, lng: 130.8456, km: 20 },
+  { slug: 'cairns',         label: 'Cairns',         country: 'Australia',      lat: -16.9186, lng: 145.7781, km: 25 },
+  { slug: 'auckland',       label: 'Auckland',       country: 'New Zealand',    lat: -36.8485, lng: 174.7633, km: 25 },
+  { slug: 'wellington',     label: 'Wellington',     country: 'New Zealand',    lat: -41.2865, lng: 174.7762, km: 15 },
+  { slug: 'christchurch',   label: 'Christchurch',   country: 'New Zealand',    lat: -43.5321, lng: 172.6362, km: 20 },
+  { slug: 'queenstown',     label: 'Queenstown',     country: 'New Zealand',    lat: -45.0312, lng: 168.6626, km: 25 },
+  { slug: 'london',         label: 'London',         country: 'United Kingdom', lat: 51.5074,  lng: -0.1278,  km: 25 },
+]
+export const isMetro = (slug) => METROS.some(m => m.slug === slug)
+
+function kmBetween(aLat, aLng, bLat, bLng) {
+  const r = Math.PI / 180
+  const x = (bLng - aLng) * r * Math.cos(((aLat + bLat) / 2) * r)
+  const y = (bLat - aLat) * r
+  return Math.sqrt(x * x + y * y) * 6371
+}
+
+export function metroOf(job) {
+  const country = String(job.country || '').trim().toLowerCase()
+  const sameCountry = (m) => !country || m.country.toLowerCase() === country ||
+    (m.country === 'United Kingdom' && /^(uk|england|scotland|wales)$/.test(country))
+  const citySlug = slugify(cleanCity(job.city))
+  const byName = METROS.find(m => m.slug === citySlug && sameCountry(m))
+  if (byName) return byName
+  const lat = Number(job.lat), lng = Number(job.lng)
+  if (job.lat == null || job.lng == null || !isFinite(lat) || !isFinite(lng) || (lat === 0 && lng === 0)) return null
+  let best = null, bestKm = Infinity
+  for (const m of METROS) {
+    if (!sameCountry(m)) continue
+    const d = kmBetween(lat, lng, m.lat, m.lng)
+    if (d <= m.km && d < bestKm) { best = m; bestKm = d }
+  }
+  return best
+}
+
+// Places a job can be found under: its metro area, its country, and its own
+// town or suburb. Each slug once ("Singapore" is a country, not also a city).
 export function jobPlaces(job) {
   const out = []
+  const add = (p) => { if (p.slug && !out.some(x => x.slug === p.slug)) out.push(p) }
+  const metro = metroOf(job)
+  if (metro) add({ slug: metro.slug, label: metro.label, kind: 'metro' })
+  if (job.country) add({ slug: slugify(job.country), label: job.country, kind: 'country' })
   const city = cleanCity(job.city)
-  if (city) out.push({ slug: slugify(city), label: city, kind: 'city' })
-  if (job.country) out.push({ slug: slugify(job.country), label: job.country, kind: 'country' })
+  if (city) add({ slug: slugify(city), label: city, kind: 'city' })
   return out
+}
+
+// ─── Which landing pages Google should index ─────────────────────────────────
+// A page per small town with one listing on it is thin content and waters down
+// the pages that matter. City (metro) pages are always indexed while they have a
+// job; countries need 2; any other town or suburb needs 3. Smaller pages still
+// work for visitors but are noindex and left out of the sitemap and link lists.
+export const MIN_JOBS_TO_INDEX = { metro: 1, country: 2, city: 3 }
+
+export function placeKind(placeSlug, jobs) {
+  if (isMetro(placeSlug)) return 'metro'
+  for (const j of jobs || []) {
+    const p = jobPlaces(j).find(x => x.slug === placeSlug)
+    if (p) return p.kind
+  }
+  return 'city'
+}
+
+export function landingIndexable(landing, count, jobs) {
+  if (!landing || count < 1) return false
+  if (!landing.place) return true
+  return count >= MIN_JOBS_TO_INDEX[placeKind(landing.place, jobs)]
 }
 
 // ─── Landing URLs: /jobs/chef-jobs-sydney, /jobs/chef-jobs, /jobs/hospitality-jobs-melbourne
@@ -133,7 +249,12 @@ export function landingCopy(landing, jobs, count) {
   const place = landing.place ? placeLabel(landing.place, jobs) : null
   const what = `${g.label} Jobs`
   const where = place ? ` in ${place}` : ''
-  const title = `${what}${where} | HospoSearch`
+  // The live count in the title stands out in Google next to the big boards.
+  // Drop the brand suffix rather than let Google cut the place name off.
+  let title = count > 0
+    ? `${what}${where} — ${count} Live Role${count === 1 ? '' : 's'} | HospoSearch`
+    : `${what}${where} | HospoSearch`
+  if (title.length > 65) title = title.replace(/ \| HospoSearch$/, '')
   const h1 = `${what}${where}`
   const n = count === 1 ? '1 live role' : `${count} live roles`
   const roleWords = {
@@ -174,7 +295,7 @@ export function landingCopy(landing, jobs, count) {
   return { title, h1, intro, description, place }
 }
 
-// Links to every landing page that has at least `min` live jobs.
+// Links to every landing page worth indexing (see landingIndexable).
 // Used for the "Browse by role / location" sections and the sitemap.
 export function landingIndex(jobs, { minCombo = 2 } = {}) {
   const groups = new Map(), places = new Map(), combos = new Map()
@@ -185,24 +306,28 @@ export function landingIndex(jobs, { minCombo = 2 } = {}) {
     for (const g of gs) bump(groups, g, { path: landingPath(g), label: `${groupBySlug(g).label} jobs` })
     for (const p of ps) {
       bump(places, p.slug, { path: landingPath('hospitality', p.slug), label: `Hospitality jobs in ${p.label}`, kind: p.kind })
-      for (const g of gs) bump(combos, `${g}|${p.slug}`, { path: landingPath(g, p.slug), label: `${groupBySlug(g).label} jobs in ${p.label}` })
+      for (const g of gs) bump(combos, `${g}|${p.slug}`, { path: landingPath(g, p.slug), label: `${groupBySlug(g).label} jobs in ${p.label}`, kind: p.kind })
     }
   }
   const sort = (m) => [...m.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
   const awards = new Map()
   for (const [k, v] of [...groups]) if (isAward(k)) { awards.set(k, v); groups.delete(k) }
+  const worthIndexing = (l) => l.count >= MIN_JOBS_TO_INDEX[l.kind || 'city']
   return {
     awards: sort(awards),
     roles: sort(groups),
-    places: sort(places),
-    combos: sort(combos).filter(c => c.count >= minCombo),
+    places: sort(places).filter(worthIndexing),
+    combos: sort(combos).filter(c => c.count >= minCombo && worthIndexing(c)),
   }
 }
 
-// Landing pages most relevant to one job (for "More chef jobs in Sydney" links)
+// Landing pages most relevant to one job (for "More chef jobs in Sydney" links).
+// A suburb inside a metro links to the city page, not its own one-job page.
 export function relatedLandings(job) {
   const out = []
-  const gs = jobGroups(job), ps = jobPlaces(job)
+  const gs = jobGroups(job)
+  const all = jobPlaces(job)
+  const ps = all.some(p => p.kind === 'metro') ? all.filter(p => p.kind !== 'city') : all
   for (const g of gs) for (const p of ps) out.push({ path: landingPath(g, p.slug), label: `More ${groupBySlug(g).plural} jobs in ${p.label}` })
   for (const p of ps) out.push({ path: landingPath('hospitality', p.slug), label: `All hospitality jobs in ${p.label}` })
   for (const g of gs) out.push({ path: landingPath(g), label: `All ${groupBySlug(g).plural} jobs` })
