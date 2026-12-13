@@ -218,7 +218,7 @@ ${related.length ? `<h2>Related searches</h2><ul class="ssr-links">${related.map
 ${similar.length ? `<h2>Similar roles</h2><ul class="ssr-list">${similar.map(jobCard).join('')}</ul>` : ''}
 <p><a href="/jobs">Browse all hospitality jobs →</a></p>`)
   const crumbs = [{ name: 'Jobs', path: '/jobs' }]
-  if (related[0]) crumbs.push({ name: related[0].label.replace(/^More /, ''), path: related[0].path })
+  if (related[0]) crumbs.push({ name: related[0].label.replace(/^More /, '').replace(/^./, c => c.toUpperCase()), path: related[0].path })
   crumbs.push({ name: job.title, path: `/jobs/${job.id}` })
   const ld = [jobPostingLd({ ...job, fullHtml: safeHtml(job.full || job.short) }), breadcrumbLd(crumbs)]
   return { status: 200, title, description, canonical, robots: 'index,follow', ld, body, image: job.photos[0] }
